@@ -146,7 +146,7 @@ local function constructTooltip(tooltip)
 end
 
 -- dev tool dump
-function dump(strName, data)
+local function dump(strName, data)
     if DevTool then
         DevTool:AddData(data, strName)
     else
@@ -156,7 +156,7 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 LDBDisplay = LDBDisplay or LDB:NewDataObject("Keys", {
         type = "launcher",
-        text = "Veiw keys",
+        text = "View keys",
         icon = 134242,
         OnClick = function()
             local frame = KeystoneInfoFrame
