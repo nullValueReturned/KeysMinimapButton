@@ -4,8 +4,9 @@ local OpenRaid = LibStub:GetLibrary("LibOpenRaid-1.0")
 
 -- MapChallengeMode DB2 IDs mapped to dungeon names.
 -- Keys are the same IDs returned by C_MythicPlus.GetOwnedKeystoneChallengeMapID()
--- and LibOpenRaid's GetKeystoneInfo(unit).mapID.
--- C_ChallengeMode.GetMapUIInfo() is used as the primary name source; this table is a fallback.
+-- and LibOpenRaid's GetKeystoneInfo(unit).challengeMapID.
+-- Entries here take priority over the Blizzard API, so this table can be used to
+-- override long or inaccurate default names. Unknown dungeons fall back to C_ChallengeMode.GetMapUIInfo().
 InstanceIdToMapNameTable = {
 -- Midnight
     [161] = "Skyreach",
@@ -37,11 +38,11 @@ InstanceIdToMapNameTable = {
     [380] = "Spires of Ascension",
     [381] = "De Other Side",
     [382] = "Theater of Pain",
-    [391] = "Tazavesh: Streets of Wonder",
-    [392] = "Tazavesh: Soleah's Gambit",
+    [391] = "Streets",
+    [392] = "Gambit",
 -- Battle for Azeroth
     [247] = "The MOTHERLODE!!",
-    [370] = "Operation: Mechagon - Workshop",
+    [370] = "Workshop",
 -- Legion
     [197] = "Eye of Azshara",
     [198] = "Darkheart Thicket",
@@ -52,19 +53,20 @@ InstanceIdToMapNameTable = {
     [208] = "Maw of Souls",
     [209] = "The Arcway",
     [210] = "Court of Stars",
-    [227] = "Return to Karazhan (Lower)",
+    [227] = "Karazhan (Lower)",
     [233] = "Cathedral of Eternal Night",
-    [234] = "Return to Karazhan (Upper)",
+    [234] = "Karazhan (Upper)",
     [239] = "Seat of the Triumvirate",
 }
 
 -- Returns the dungeon name for a MapChallengeMode ID (the ID on the keystone item).
--- Uses the WoW API first so names are always accurate for any current keystone.
+-- Checks InstanceIdToMapNameTable first, allowing custom overrides of Blizzard's default names.
+-- Falls back to C_ChallengeMode.GetMapUIInfo() for any dungeon not in the table.
 function GetMapName(challengeMapID)
     if not challengeMapID or challengeMapID == 0 then return nil end
-    local name = C_ChallengeMode.GetMapUIInfo(challengeMapID)
+    local name = InstanceIdToMapNameTable[challengeMapID]
     if name then return name end
-    return InstanceIdToMapNameTable[challengeMapID]
+    return C_ChallengeMode.GetMapUIInfo(challengeMapID)
 end
 
 OpenRaid.RequestKeystoneDataFromParty()
