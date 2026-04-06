@@ -2,109 +2,69 @@ local LDB = LibStub("LibDataBroker-1.1")
 local LDBIcon = LibStub("LibDBIcon-1.0")
 local OpenRaid = LibStub:GetLibrary("LibOpenRaid-1.0")
 
--- helper functions and table for the constructTooltip function
+-- MapChallengeMode DB2 IDs mapped to dungeon names.
+-- Keys are the same IDs returned by C_MythicPlus.GetOwnedKeystoneChallengeMapID()
+-- and LibOpenRaid's GetKeystoneInfo(unit).mapID.
+-- C_ChallengeMode.GetMapUIInfo() is used as the primary name source; this table is a fallback.
 InstanceIdToMapNameTable = {
--- The War Within
-    [2648] = "The Rookery",
-    [2649] = "Priory of the Sacred Flame",
-    [2651] = "Darkflame Cleft",
-    [2652] = "The Stonevault",
-    [2660] = "Ara-Kara, City of Echoes",
-    [2661] = "Cinderbrew Meadery",
-    [2662] = "The Dawnbreaker",
-    [2669] = "City of Threads",
-    [2773] = "Operation: Floodgate",
-    [2830] = "Eco-Dome Al'dani",
+-- Midnight
+    [161] = "Skyreach",
+    [556] = "Pit of Saron",
+    [557] = "Windrunner Spire",
+    [558] = "Magisters' Terrace",
+    [559] = "Nexus-Point Xenas",
+    [560] = "Maisara Caverns",
+    [583] = "Seat of the Triumvirate",
 -- Dragonflight
-    [2451] = "Uldaman: Legacy of Tyr",
-    [2515] = "The Azure Vault",
-    [2516] = "The Nokhud Offensive",
-    [2519] = "Neltharus",
-    [2520] = "Brackenhide Hollow",
-    [2521] = "Ruby Life Pools",
-    [2526] = "Algeth'ar Academy",
-    [2527] = "Halls of Infusion",
-    [2579] = "Dawn of the Infinite",
+    [402] = "Algeth'ar Academy",
+-- The War Within
+    [499] = "Priory of the Sacred Flame",
+    [500] = "The Rookery",
+    [501] = "City of Threads",
+    [502] = "The Stonevault",
+    [503] = "Ara-Kara, City of Echoes",
+    [504] = "Darkflame Cleft",
+    [505] = "The Dawnbreaker",
+    [506] = "Cinderbrew Meadery",
+    [525] = "Operation: Floodgate",
+    [542] = "Eco-Dome Al'dani",
 -- Shadowlands
-    [2284] = "Sanguine Depths",
-    [2285] = "Spires of Ascension",
-    [2286] = "The Necrotic Wake",
-    [2287] = "Halls of Atonement",
-    [2289] = "Plaguefall",
-    [2290] = "Mists of Tirna Scithe",
-    [2291] = "De Other Side",
-    [2293] = "Theater of Pain",
-    [2441] = "Tazavesh, the Veiled Market",
+    [375] = "Mists of Tirna Scithe",
+    [376] = "The Necrotic Wake",
+    [377] = "Plaguefall",
+    [378] = "Halls of Atonement",
+    [379] = "Sanguine Depths",
+    [380] = "Spires of Ascension",
+    [381] = "De Other Side",
+    [382] = "Theater of Pain",
+    [391] = "Tazavesh: Streets of Wonder",
+    [392] = "Tazavesh: Soleah's Gambit",
 -- Battle for Azeroth
-    [1763] = "Atal'Dazar",
-    [1754] = "Freehold",
-    --[1762] = "King's Rest",
-    --[1864] = "Shrine of the Storm",
-    [1822] = "Siege of Boralus",
-    --[1877] = "Temple of Sethraliss",
-    [1594] = "The MOTHERLODE!!",
-    --[1771] = "Tol Dagor",
-    [1841] = "The Underrot",
-    [1862] = "Waycrest Manor",
-    [2097] = "Operation: Mechagon",
+    [247] = "The MOTHERLODE!!",
+    [370] = "Operation: Mechagon - Workshop",
 -- Legion
-    --[1544] = "Assault on Violet Hold",
-    --[1677] = "Cathedral of Eternal Night",
-    [1571] = "Court of Stars",
-    [1651] = "Return to Karazhan",
-    [1501] = "Black Rook Hold",
-    --[1516] = "The Arcway",
-    [1466] = "Darkheart Thicket",
-    [1458] = "Neltharion's Lair",
-    --[1456] = "Eye of Azshara",
-    --[1492] = "Maw of Souls",
-    [1477] = "Halls of Valor",
-    --[1493] = "Vault of the Wardens",
-    --[1753] = "Seat of the Triumvirate",
--- Warlords of Draenor
-    [1209] = "Skyreach",
-    [1176] = "Shadowmoon Burial Grounds",
-    [1208] = "Grimrail Depot",
-    [1279] = "The Everbloom",
-    [1195] = "Iron Docks",
-    [1182] = "Auchindoun",
-    [1175] = "Bloodmaul Slag Mines",
-    [1358] = "Upper Blackrock Spire",
--- Mists of Pandaria
-    [959] = "Shado-Pan Monastery",
-    [960] = "Temple of the Jade Serpent",
-    [961] = "Stormstout Brewery",
-    [962] = "Gate of the Setting Sun",
-    [994] = "Mogu'shan Palace",
-    [1001] = "Scarlet Halls",
-    [1007] = "Scholomance",
-    [1011] = "Siege of Niuzao Temple",
-    --[1112] = "Pursuing the Black Harvest",
-    [1004] = "Scarlet Monastery",
--- Cataclysm
-    --[859] = "Zul'Gurub",
-    [643] = "Throne of the Tides",
-    --[644] = "Halls of Origination",
-    --[645] = "Blackrock Caverns",
-    --[755] = "Lost City of the Tol'vir",
-    --[725] = "The Stonecore",
-    --[938] = "End Time",
-    --[939] = "Well of Eternity",
-    --[940] = "Hour of Twilight",
-    [657] = "The Vortex Pinnacle",
-    [670] = "Grim Batol",
+    [197] = "Eye of Azshara",
+    [198] = "Darkheart Thicket",
+    [199] = "Black Rook Hold",
+    [200] = "Halls of Valor",
+    [206] = "Neltharion's Lair",
+    [207] = "Vault of the Wardens",
+    [208] = "Maw of Souls",
+    [209] = "The Arcway",
+    [210] = "Court of Stars",
+    [227] = "Return to Karazhan (Lower)",
+    [233] = "Cathedral of Eternal Night",
+    [234] = "Return to Karazhan (Upper)",
+    [239] = "Seat of the Triumvirate",
 }
--- a couple of maps have more than one m+ key associated with it
-local lookupTableForMultiIds = {
-    --Tazavesh
-    [2441] = {[391] = "Streets", [392] = "Gambit"},
-}
--- checks if the mapId has multiple ids, if not we just return the regular name 
-function GetMapName(mapId, challengeMapID)
-    if (lookupTableForMultiIds[mapId]) then
-        return lookupTableForMultiIds[mapId][challengeMapID]
-    end
-    return InstanceIdToMapNameTable[mapId]
+
+-- Returns the dungeon name for a MapChallengeMode ID (the ID on the keystone item).
+-- Uses the WoW API first so names are always accurate for any current keystone.
+function GetMapName(mapID)
+    if not mapID or mapID == 0 then return nil end
+    local name = C_ChallengeMode.GetMapUIInfo(mapID)
+    if name then return name end
+    return InstanceIdToMapNameTable[mapID]
 end
 
 OpenRaid.RequestKeystoneDataFromParty()
@@ -146,13 +106,16 @@ end
 local formatLine = function(unit, ksl)
     -- if LibOpenRaid is not found (or is loading)
     if not ksl then
-        return string.format("%s %s", classColor(unit) .. ":","*missing LibOpenRaid data*")
-    -- no keystone found. Either the person has no key, or the lookup for map name failed
-    elseif not GetMapName(ksl.mapID, ksl.challengeMapID) then
-        return string.format("%s %s", classColor(unit) .. ":","|cFFFFFFFFCould not find keystone|r")
+        return string.format("%s %s", classColor(unit) .. ":", "*missing LibOpenRaid data*")
+    -- no keystone: mapID of 0 means the player has no key equipped
+    elseif not ksl.mapID or ksl.mapID == 0 then
+        return string.format("%s %s", classColor(unit) .. ":", "|cFFFFFFFFNo keystone|r")
     end
-    -- default behanvior when keystone data is found
-    return string.format("%s %s", classColor(unit) .. ":",formatKeystone(GetMapName(ksl.mapID, ksl.challengeMapID), ksl.level))
+    local name = GetMapName(ksl.mapID)
+    if not name then
+        return string.format("%s %s", classColor(unit) .. ":", "|cFFFFFFFFUnknown dungeon (" .. ksl.mapID .. ")|r")
+    end
+    return string.format("%s %s", classColor(unit) .. ":", formatKeystone(name, ksl.level))
 end
 
 -- called when user hovers over the map icon
@@ -174,19 +137,16 @@ local function constructTooltip(tooltip)
                 unit = "party"..i
             end
             local ksl = OpenRaid.GetKeystoneInfo(unit)
-            -- formatLine function supports ksl being null for users without LibOpenRaid or who are loading in (gives "missing LibOpenRaid" message), but i'm not a fan, so i skip them atm
-            if (ksl) then
-                tooltip:AddLine(formatLine(unit, ksl))
-            end
+            tooltip:AddLine(formatLine(unit, ksl))
         end
-    else 
+    else
         local ksl = OpenRaid.GetKeystoneInfo("player")
         tooltip:AddLine(formatLine("player", ksl))
     end
 end
 
 -- dev tool dump
-function dump(strName, data) 
+function dump(strName, data)
     if DevTool then
         DevTool:AddData(data, strName)
     else
@@ -204,7 +164,7 @@ LDBDisplay = LDBDisplay or LDB:NewDataObject("Keys", {
                 frame:Hide()
             else
                 SlashCmdList.key()
-                
+
             end
         end,
         OnTooltipShow = function(tooltip)
