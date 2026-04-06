@@ -60,11 +60,11 @@ InstanceIdToMapNameTable = {
 
 -- Returns the dungeon name for a MapChallengeMode ID (the ID on the keystone item).
 -- Uses the WoW API first so names are always accurate for any current keystone.
-function GetMapName(mapID)
-    if not mapID or mapID == 0 then return nil end
-    local name = C_ChallengeMode.GetMapUIInfo(mapID)
+function GetMapName(challengeMapID)
+    if not challengeMapID or challengeMapID == 0 then return nil end
+    local name = C_ChallengeMode.GetMapUIInfo(challengeMapID)
     if name then return name end
-    return InstanceIdToMapNameTable[mapID]
+    return InstanceIdToMapNameTable[challengeMapID]
 end
 
 OpenRaid.RequestKeystoneDataFromParty()
@@ -107,13 +107,13 @@ local formatLine = function(unit, ksl)
     -- if LibOpenRaid is not found (or is loading)
     if not ksl then
         return string.format("%s %s", classColor(unit) .. ":", "*missing LibOpenRaid data*")
-    -- no keystone: mapID of 0 means the player has no key equipped
-    elseif not ksl.mapID or ksl.mapID == 0 then
+    -- no keystone: challengeMapID of 0 means the player has no key equipped
+    elseif not ksl.challengeMapID or ksl.challengeMapID == 0 then
         return string.format("%s %s", classColor(unit) .. ":", "|cFFFFFFFFNo keystone|r")
     end
-    local name = GetMapName(ksl.mapID)
+    local name = GetMapName(ksl.challengeMapID)
     if not name then
-        return string.format("%s %s", classColor(unit) .. ":", "|cFFFFFFFFUnknown dungeon (" .. ksl.mapID .. ")|r")
+        return string.format("%s %s", classColor(unit) .. ":", "|cFFFFFFFFUnknown dungeon (" .. ksl.challengeMapID .. ")|r")
     end
     return string.format("%s %s", classColor(unit) .. ":", formatKeystone(name, ksl.level))
 end
