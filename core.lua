@@ -69,18 +69,58 @@ function GetMapName(challengeMapID)
     return C_ChallengeMode.GetMapUIInfo(challengeMapID)
 end
 
+-- Persistent keystone cache keyed by player name, populated by LibOpenRaid's
+-- KeystoneUpdate callback. Mirrors the BigWigs/Tools/Keystones.lua approach:
+-- accumulate data as it arrives instead of scrambling for it at tooltip-show time,
+-- so we still have something to display for players whose data was delivered earlier.
+local keystoneCache = {}
+
+local function isValidKeystone(info)
+    return info
+        and info.level and info.level > 0
+        and info.challengeMapID and info.challengeMapID > 0
+end
+
+local callbackHandler = {}
+function callbackHandler:KeystoneUpdate(unitName, keystoneInfo)
+    if not unitName or unitName == "" then return end
+    if isValidKeystone(keystoneInfo) then
+        keystoneCache[unitName] = {
+            level = keystoneInfo.level,
+            challengeMapID = keystoneInfo.challengeMapID,
+        }
+    else
+        keystoneCache[unitName] = nil
+    end
+end
+function callbackHandler:KeystoneWipe()
+    wipe(keystoneCache)
+end
+
+OpenRaid.RegisterCallback(callbackHandler, "KeystoneUpdate", "KeystoneUpdate")
+OpenRaid.RegisterCallback(callbackHandler, "KeystoneWipe", "KeystoneWipe")
+
+-- Re-request on group changes and login so the cache fills proactively instead
+-- of waiting for the user to open the tooltip.
+local requestFrame = CreateFrame("Frame")
+requestFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
+requestFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+requestFrame:SetScript("OnEvent", function()
+    OpenRaid.RequestKeystoneDataFromParty()
+end)
+
 OpenRaid.RequestKeystoneDataFromParty()
 
--- takes in unitId and returns the unit's name as a string in its class color
-local classColor = function(unit)
-    local name = UnitName(unit) or ""
-    local class = select(2, UnitClass(unit))
-    local color = RAID_CLASS_COLORS[class]
+-- Returns (coloredName, plainName) for a unit, or nil if the unit has no resolvable name.
+local function classColor(unit)
+    local name = UnitName(unit)
+    if not name or name == "" or name == UNKNOWNOBJECT then return nil end
+    local _, class = UnitClass(unit)
+    local color = class and RAID_CLASS_COLORS[class]
     if color then
-        return string.format("|cff%02x%02x%02x", color.r * 255, color.g * 255, color.b * 255) .. name .. "|r"
-    else
-        return "|cffffffff" .. name .. "|r" -- default to white if class is unknown
+        return string.format("|cff%02x%02x%02x%s|r", color.r * 255, color.g * 255, color.b * 255, name), name
     end
+    return "|cffffffff" .. name .. "|r", name
 end
 
 -- takes in name and level of keystone, and returns them as a string in a color that corresponds to its level
@@ -99,51 +139,66 @@ function formatKeystone(keystoneName, keystoneLevel)
     elseif keystoneLevel <= 19 then
         color = "|cffe6cc80"
     else
-        color = "|c00d5ff"
+        color = "|cff00d5ff"
     end
     return color .. "[" .. keystoneName .. " " ..  keystoneLevel .. "]" .. "|r"
 end
 
--- formats the line in the tooltip. Calls classColor and formatKeystone as hook functions to get correct colors and format the data
-local formatLine = function(unit, ksl)
-    -- if LibOpenRaid is not found (or is loading)
-    if not ksl then
-        return string.format("%s %s", classColor(unit) .. ":", "*missing LibOpenRaid data*")
-    -- no keystone: challengeMapID of 0 means the player has no key equipped
-    elseif not ksl.challengeMapID or ksl.challengeMapID == 0 then
-        return string.format("%s %s", classColor(unit) .. ":", "|cFFFFFFFFNo keystone|r")
+-- Try the live unit-id lookup first (freshest), then our name-keyed cache, then
+-- LibOpenRaid's full snapshot. Returns nil if no valid keystone is known.
+local function resolveKeystone(unit, name)
+    local live = OpenRaid.GetKeystoneInfo(unit)
+    if isValidKeystone(live) then return live end
+
+    local cached = keystoneCache[name]
+    if isValidKeystone(cached) then return cached end
+
+    local all = OpenRaid.GetAllKeystonesInfo and OpenRaid.GetAllKeystonesInfo()
+    if all then
+        local info = all[name]
+        if isValidKeystone(info) then return info end
     end
-    local name = GetMapName(ksl.challengeMapID)
-    if not name then
-        return string.format("%s %s", classColor(unit) .. ":", "|cFFFFFFFFUnknown dungeon (" .. ksl.challengeMapID .. ")|r")
-    end
-    return string.format("%s %s", classColor(unit) .. ":", formatKeystone(name, ksl.level))
+    return nil
+end
+
+-- Builds a tooltip line for a unit, or nil if either the name or the keystone is missing.
+local function buildLine(unit)
+    local coloredName, name = classColor(unit)
+    if not coloredName then return nil end
+    local ksl = resolveKeystone(unit, name)
+    if not ksl then return nil end
+    local mapName = GetMapName(ksl.challengeMapID)
+    if not mapName or mapName == "" then return nil end
+    return coloredName .. ": " .. formatKeystone(mapName, ksl.level)
 end
 
 -- called when user hovers over the map icon
 local function constructTooltip(tooltip)
     OpenRaid.RequestKeystoneDataFromParty()
     tooltip:AddDoubleLine("Keys: ")
+    local lines = {}
     if IsInGroup() then
         local isRaid = IsInRaid()
-        -- if in a party we have to add the "player" unit manually, if we're in a raid then the player has a raid unitId
+        -- party1..N does not include the player; raid1..N does
         if not isRaid then
-            local ksl = OpenRaid.GetKeystoneInfo("player")
-            tooltip:AddLine(formatLine("player", ksl))
+            local line = buildLine("player")
+            if line then lines[#lines+1] = line end
         end
         for i = 1, GetNumGroupMembers() do
-            local unit
-            if isRaid then
-                unit = "raid" .. i
-            else
-                unit = "party"..i
-            end
-            local ksl = OpenRaid.GetKeystoneInfo(unit)
-            tooltip:AddLine(formatLine(unit, ksl))
+            local unit = isRaid and ("raid" .. i) or ("party" .. i)
+            local line = buildLine(unit)
+            if line then lines[#lines+1] = line end
         end
     else
-        local ksl = OpenRaid.GetKeystoneInfo("player")
-        tooltip:AddLine(formatLine("player", ksl))
+        local line = buildLine("player")
+        if line then lines[#lines+1] = line end
+    end
+    if #lines == 0 then
+        tooltip:AddLine("|cffaaaaaaNo keystones found|r")
+    else
+        for i = 1, #lines do
+            tooltip:AddLine(lines[i])
+        end
     end
 end
 
