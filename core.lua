@@ -2,13 +2,14 @@ local LDB = LibStub("LibDataBroker-1.1")
 local LDBIcon = LibStub("LibDBIcon-1.0")
 local OpenRaid = LibStub:GetLibrary("LibOpenRaid-1.0")
 
+OpenRaid.RequestKeystoneDataFromParty()
 -- MapChallengeMode DB2 IDs mapped to dungeon names.
 -- Keys are the same IDs returned by C_MythicPlus.GetOwnedKeystoneChallengeMapID()
 -- and LibOpenRaid's GetKeystoneInfo(unit).challengeMapID.
 -- Entries here take priority over the Blizzard API, so this table can be used to
 -- override long or inaccurate default names. Unknown dungeons fall back to C_ChallengeMode.GetMapUIInfo().
-InstanceIdToMapNameTable = {
--- Midnight
+local InstanceIdToMapNameTable = {
+    -- Midnight
     [161] = "Skyreach",
     [556] = "Pit of Saron",
     [557] = "Windrunner Spire",
@@ -16,9 +17,9 @@ InstanceIdToMapNameTable = {
     [559] = "Nexus-Point Xenas",
     [560] = "Maisara Caverns",
     [583] = "Seat of the Triumvirate",
--- Dragonflight
+    -- Dragonflight
     [402] = "Algeth'ar Academy",
--- The War Within
+    -- The War Within
     [499] = "Priory of the Sacred Flame",
     [500] = "The Rookery",
     [501] = "City of Threads",
@@ -29,7 +30,7 @@ InstanceIdToMapNameTable = {
     [506] = "Cinderbrew Meadery",
     [525] = "Operation: Floodgate",
     [542] = "Eco-Dome Al'dani",
--- Shadowlands
+    -- Shadowlands
     [375] = "Mists of Tirna Scithe",
     [376] = "The Necrotic Wake",
     [377] = "Plaguefall",
@@ -40,10 +41,10 @@ InstanceIdToMapNameTable = {
     [382] = "Theater of Pain",
     [391] = "Streets",
     [392] = "Gambit",
--- Battle for Azeroth
+    -- Battle for Azeroth
     [247] = "The MOTHERLODE!!",
     [370] = "Workshop",
--- Legion
+    -- Legion
     [197] = "Eye of Azshara",
     [198] = "Darkheart Thicket",
     [199] = "Black Rook Hold",
@@ -62,7 +63,7 @@ InstanceIdToMapNameTable = {
 -- Returns the dungeon name for a MapChallengeMode ID (the ID on the keystone item).
 -- Checks InstanceIdToMapNameTable first, allowing custom overrides of Blizzard's default names.
 -- Falls back to C_ChallengeMode.GetMapUIInfo() for any dungeon not in the table.
-function GetMapName(challengeMapID)
+local function GetMapName(challengeMapID)
     if not challengeMapID or challengeMapID == 0 then return nil end
     local name = InstanceIdToMapNameTable[challengeMapID]
     if name then return name end
@@ -124,7 +125,7 @@ local function classColor(unit)
 end
 
 -- takes in name and level of keystone, and returns them as a string in a color that corresponds to its level
-function formatKeystone(keystoneName, keystoneLevel)
+local formatKeystone = function(keystoneName, keystoneLevel)
     local color
     if not keystoneLevel or keystoneLevel <= 2 then
         color = "|cffffffff"
@@ -141,7 +142,7 @@ function formatKeystone(keystoneName, keystoneLevel)
     else
         color = "|cff00d5ff"
     end
-    return color .. "[" .. keystoneName .. " " ..  keystoneLevel .. "]" .. "|r"
+    return color .. "[" .. keystoneName .. " " .. keystoneLevel .. "]" .. "|r"
 end
 
 -- Try the live unit-id lookup first (freshest), then our name-keyed cache, then
@@ -203,7 +204,7 @@ local function constructTooltip(tooltip)
 end
 
 -- dev tool dump
-local function dump(strName, data)
+local dump = function(strName, data)
     if DevTool then
         DevTool:AddData(data, strName)
     else
@@ -212,21 +213,20 @@ local function dump(strName, data)
 end
 ------------------------------------------------------------------------------------------------------------------------
 LDBDisplay = LDBDisplay or LDB:NewDataObject("Keys", {
-        type = "launcher",
-        text = "View keys",
-        icon = 134242,
-        OnClick = function()
-            local frame = KeystoneInfoFrame
-            if frame and frame:IsVisible() then
-                frame:Hide()
-            else
-                SlashCmdList.key()
-
-            end
-        end,
-        OnTooltipShow = function(tooltip)
-            constructTooltip(tooltip)
-        end,
+    type = "launcher",
+    text = "View keys",
+    icon = "134242",
+    OnClick = function()
+        local frame = KeystoneInfoFrame
+        if frame and frame:IsVisible() then
+            frame:Hide()
+        else
+            SlashCmdList.key()
+        end
+    end,
+    OnTooltipShow = function(tooltip)
+        constructTooltip(tooltip)
+    end,
 })
 
 local registered = LDBIcon:IsRegistered("KeysButtonDBI")
