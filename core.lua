@@ -212,7 +212,7 @@ local dump = function(strName, data)
     end
 end
 ------------------------------------------------------------------------------------------------------------------------
-LDBDisplay = LDBDisplay or LDB:NewDataObject("Keys", {
+local LDBDisplay = LDB:NewDataObject("Keys", {
     type = "launcher",
     text = "View keys",
     icon = "134242",
@@ -228,8 +228,6 @@ LDBDisplay = LDBDisplay or LDB:NewDataObject("Keys", {
         constructTooltip(tooltip)
     end,
 })
-
-local registered = LDBIcon:IsRegistered("KeysButtonDBI")
 
 if LDBDisplay then
     LDBIcon:Register("KeysButtonDBI", LDBDisplay)
